@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>技能大陆 SkillLand V2.5</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #2c3e50;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(45deg, #27ae60, #2ecc71);
+        }
+
+        #gameCanvas {
+            display: block;
+            background: #27ae60;
+            cursor: crosshair;
+        }
+
+        /* UI界面 */
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* 顶部状态栏 */
+        .top-ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+        .health-bar {
+            background: rgba(0,0,0,0.7);
+            border-radius: 15px;
+            padding: 8px;
+            min-width: 200px;
+        }
+        
+        .exp-bar {
+            background: rgba(0,0,0,0.7);
+            border-radius: 15px;
+            padding: 8px;
+            min-width: 200px;
+        }
+
+        .bar-container {
+            width: 100%;
+            height: 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 5px 0;
+        }
+
+        .bar-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+
+        .health-fill {
+            background: linear-gradient(90deg, #e74c3c, #c0392b);
+        }
+
+        .exp-fill {
+            background: linear-gradient(90deg, #3498db, #2980b9); /* 蓝色经验条 */
+        }
+
+        .bar-text {
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 2px;
+        }
+
+        .level-display {
+            background: rgba(0,0,0,0.8);
+            color: #f1c40f;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 18px;
+            font-weight: bold;
+            border: 2px solid #f1c40f;
+        }
+
+        /* 底部经验条 */
+        .bottom-exp-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60%;
+            max-width: 600px;
+            background: rgba(0,0,0,0.8);
+            border-radius: 15px;
+            padding: 10px;
+            pointer-events: auto;
+        }
+
+        .bottom-exp-bar .bar-container {
+            height: 25px;
+            margin: 5px 0;
+        }
+
+        .bottom-exp-bar .bar-text {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        .skill-bar {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            gap: 15px;
+            pointer-events: auto;
+        }
+
+        /* 技能图标样式增强 */
+        .skill-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(0,0,0,0.8);
+            border: 3px solid #3498db;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+        }
+
+        .skill-icon:hover {
+            transform: scale(1.1);
+            border-color: #2980b9;
+            box-shadow: 0 6px 20px rgba(52, 152, 219, 0.5);
+        }
+
+        .skill-icon.cooldown {
+            opacity: 0.5;
+            cursor: not-allowed;
+            border-color: #7f8c8d;
+        }
+
+        .skill-icon.active {
+            border-color: #f1c40f;
+            box-shadow: 0 0 20px rgba(241, 196, 15, 0.6);
+            animation: skillPulse 1.5s infinite;
+        }
+
+        @keyframes skillPulse {
+            0%, 100% { 
+                box-shadow: 0 0 20px rgba(241, 196, 15, 0.6);
+            }
+            50% { 
+                box-shadow: 0 0 30px rgba(241, 196, 15, 0.9);
+            }
+        }
+
+        .cooldown-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: conic-gradient(from 0deg, transparent 0deg, rgba(0,0,0,0.7) 0deg);
+            transition: background 0.1s ease;
+            pointer-events: none;
+        }
+
+        .skill-key {
+            position: absolute;
+            bottom: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: #bdc3c7;
+            background: rgba(0,0,0,0.7);
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+
+        /* 技能等级显示 */
+        .skill-level {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 20px;
+            height: 20px;
+            background: #e74c3c;
+            color: white;
+            border-radius: 50%;
+            font-size: 12px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid white;
+        }
+
+        /* 升级选择界面 */
+        .level-up-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            border: 3px solid #f1c40f;
+            border-radius: 20px;
+            padding: 30px;
+            display: none;
+            pointer-events: auto;
+            z-index: 100;
+        }
+
+        .modal-title {
+            color: #f1c40f;
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .skill-options {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+
+        .skill-option {
+            background: rgba(52, 152, 219, 0.2);
+            border: 2px solid #3498db;
+            border-radius: 15px;
+            padding: 20px;
+            width: 200px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .skill-option:hover {
+            background: rgba(52, 152, 219, 0.4);
+            transform: translateY(-5px);
+        }
+
+        .skill-option h3 {
+            color: #3498db;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .skill-option p {
+            color: #ecf0f1;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        /* 蓄力进度条 */
+        .charge-indicator {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 20px;
+            background: rgba(0,0,0,0.7);
+            border-radius: 10px;
+            display: none;
+            pointer-events: none;
+        }
+
+        .charge-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e74c3c, #f1c40f);
+            border-radius: 10px;
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+
+        /* 游戏结束界面 */
+        .game-over-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            border: 3px solid #e74c3c;
+            border-radius: 20px;
+            padding: 40px;
+            display: none;
+            pointer-events: auto;
+            text-align: center;
+            z-index: 100;
+        }
+
+        .game-over-title {
+            color: #e74c3c;
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        .restart-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background 0.3s ease;
+        }
+
+        .restart-btn:hover {
+            background: #2ecc71;
+        }
+
+        /* 胜利界面 */
+        .victory-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            border: 3px solid #f1c40f;
+            border-radius: 20px;
+            padding: 40px;
+            display: none;
+            pointer-events: auto;
+            text-align: center;
+            z-index: 100;
+        }
+
+        .victory-title {
+            color: #f1c40f;
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        /* 技能状态显示 */
+        .skill-status-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            border-radius: 15px;
+            padding: 15px;
+            min-width: 250px;
+            pointer-events: auto;
+        }
+
+        .skill-status-title {
+            color: #f1c40f;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .active-skill {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            padding: 8px;
+            background: rgba(52, 152, 219, 0.2);
+            border-radius: 8px;
+        }
+
+        .active-skill-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 10px;
+            font-size: 16px;
+        }
+
+        .active-skill-info {
+            flex: 1;
+        }
+
+        .active-skill-name {
+            color: #3498db;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .active-skill-timer {
+            color: #ecf0f1;
+            font-size: 12px;
+        }
+
+        /* 技能释放提示 */
+        .skill-notification {
+            position: fixed;
+            top: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 25px;
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 1000;
+            animation: skillNotificationSlide 2s ease-out forwards;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes skillNotificationSlide {
+            0% {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-20px) scale(0.8);
+            }
+            20% {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0) scale(1.1);
+            }
+            80% {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-10px) scale(0.9);
+            }
+        }
+
+        /* 控制提示样式 */
+        .controls-hint {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 12px;
+            display: flex;
+            gap: 20px;
+            z-index: 1000;
+        }
+        
+        .hint-item {
+            white-space: nowrap;
+        }
+        
+        /* 技能图标改进 */
+        .skill-icon {
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        
+        .skill-icon:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.5);
+        }
+        
+        .skill-icon.available {
+            animation: skillReady 2s infinite;
+        }
+        
+        .skill-unlock-notification {
+            position: fixed;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, #f1c40f, #f39c12);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            animation: skillUnlockSlide 0.5s ease-out;
+            text-align: center;
+            min-width: 300px;
+        }
+        
+        .skill-unlock-content h3 {
+            margin: 0 0 10px 0;
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .skill-unlock-content p {
+            margin: 0;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        @keyframes skillUnlockSlide {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+        }
+        
+        @keyframes skillReady {
+            0%, 100% { box-shadow: 0 0 5px rgba(0, 255, 0, 0.5); }
+            50% { box-shadow: 0 0 15px rgba(0, 255, 0, 0.8); }
+        }
+
+        /* 粒子效果容器 */
+        .particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        /* 伤害数字 */
+        .damage-number {
+            position: absolute;
+            color: #e74c3c;
+            font-weight: bold;
+            font-size: 18px;
+            pointer-events: none;
+            z-index: 15;
+            animation: damageFloat 1s ease-out forwards;
+        }
+
+        @keyframes damageFloat {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+        }
+
+        /* 经验球效果 */
+        .exp-orb {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: radial-gradient(circle, #f1c40f, #f39c12);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 8;
+            animation: expFloat 0.8s ease-out forwards;
+        }
+
+        @keyframes expFloat {
+            0% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.2);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0.8) translateY(-30px);
+            }
+        }
+
+        /* 经验通知动画 */
+        @keyframes expNotificationSlide {
+            0% {
+                opacity: 0;
+                transform: translateX(20px) scale(0.8);
+            }
+            20% {
+                opacity: 1;
+                transform: translateX(0) scale(1.1);
+            }
+            80% {
+                opacity: 1;
+                transform: translateX(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateX(10px) scale(0.9);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- UI覆盖层 -->
+        <div class="ui-overlay">
+            <!-- 顶部状态栏 -->
+            <div class="top-ui">
+                <div class="health-bar">
+                    <div class="bar-container">
+                    <div class="bar-fill health-fill" id="healthBar"></div>
+                </div>
+                    <div class="bar-text" id="healthText">20 / 20</div>
+                </div>
+                
+                <div class="level-display" id="levelDisplay">等级 1</div>
+                
+                <!-- 经验条移到右上角 -->
+                <div class="exp-bar">
+                    <div class="bar-container">
+                        <div class="bar-fill exp-fill" id="expBar"></div>
+                    </div>
+                    <div class="bar-text" id="expText">0 / 50</div>
+                </div>
+            </div>
+
+            <!-- 技能状态面板 -->
+            <div class="skill-status-panel" id="skillStatusPanel">
+                <div class="skill-status-title">🔮 技能状态</div>
+                <div id="activeSkillsList">
+                    <!-- 激活的技能状态将在这里显示 -->
+                </div>
+            </div>
+
+            <!-- 底部经验条已移除，现在在右上角 -->
+
+            <!-- 技能栏 -->
+            <div class="skill-bar" id="skillBar">
+                <!-- 雷霆连锁 -->
+                <div class="skill-icon" id="skill-chain-lightning" data-skill="ChainLightning">
+                    ⚡
+                    <div class="cooldown-overlay" id="cooldown-chain-lightning"></div>
+                    <div class="skill-key">1</div>
+                </div>
+                
+                <!-- 火焰之环 -->
+                <div class="skill-icon" id="skill-flame-ring" data-skill="FlameRing">
+                    🔥
+                    <div class="cooldown-overlay" id="cooldown-flame-ring"></div>
+                    <div class="skill-key">2</div>
+                </div>
+                
+                <!-- 时间延缓 -->
+                <div class="skill-icon" id="skill-time-slow" data-skill="TimeSlow">
+                    ⏰
+                    <div class="cooldown-overlay" id="cooldown-time-slow"></div>
+                    <div class="skill-key">3</div>
+                </div>
+                
+                <!-- 影分身 -->
+                <div class="skill-icon" id="skill-shadow-clone" data-skill="ShadowClone">
+                    👤
+                    <div class="cooldown-overlay" id="cooldown-shadow-clone"></div>
+                    <div class="skill-key">4</div>
+                </div>
+                
+                <!-- 能量脉冲 -->
+                <div class="skill-icon" id="skill-energy-pulse" data-skill="EnergyPulse">
+                    💥
+                    <div class="cooldown-overlay" id="cooldown-energy-pulse"></div>
+                    <div class="skill-key">5</div>
+                </div>
+                
+                <!-- 寒冰碎片 -->
+                <div class="skill-icon" id="skill-ice-shard" data-skill="IceShard">
+                    ❄️
+                    <div class="cooldown-overlay" id="cooldown-ice-shard"></div>
+                    <div class="skill-key">6</div>
+                </div>
+                
+                <!-- 怒气狂暴 -->
+                <div class="skill-icon" id="skill-rage-burst" data-skill="RageBurst">
+                    😡
+                    <div class="cooldown-overlay" id="cooldown-rage-burst"></div>
+                    <div class="skill-key">7</div>
+                </div>
+            </div>
+
+            <!-- 蓄力指示器 -->
+            <div class="charge-indicator" id="chargeIndicator">
+                <div class="charge-fill" id="chargeFill"></div>
+            </div>
+
+            <!-- 升级选择界面 -->
+            <div class="level-up-modal" id="levelUpModal">
+                <div class="modal-title">🌟 选择技能升级 🌟</div>
+                <div class="skill-options" id="skillOptions">
+                    <!-- 技能选项将通过JavaScript动态生成 -->
+                </div>
+            </div>
+
+            <!-- 游戏结束界面 -->
+            <div class="game-over-modal" id="gameOverModal">
+                <div class="game-over-title">💀 游戏结束 💀</div>
+                <p style="color: white; font-size: 18px;">你被怪物击败了！</p>
+                <button class="restart-btn" onclick="game.restart()">重新开始</button>
+            </div>
+
+            <!-- 胜利界面 -->
+            <div class="victory-modal" id="victoryModal">
+                <div class="victory-title">🎉 胜利！🎉</div>
+                <p style="color: white; font-size: 18px;">安全区域净化完成！</p>
+                <button class="restart-btn" onclick="game.restart()">再玩一次</button>
+            </div>
+
+            <!-- 控制说明 -->
+            <div class="controls-info">
+                <strong>控制说明：</strong><br>
+                WASD / 方向键：移动<br>
+                空格键：剑环绕攻击<br>
+                鼠标左键：蓄力弓箭<br>
+                1-7：技能快捷键<br>
+                R键：重置怪物
+            </div>
+        
+        <!-- 控制提示 -->
+        <div class="controls-hint">
+            <div class="hint-item">移动：WASD / 方向键</div>
+            <div class="hint-item">剑环绕攻击：空格键</div>
+            <div class="hint-item">弓箭蓄力：鼠标左键长按</div>
+            <div class="hint-item">技能：1-7数字键</div>
+            <div class="hint-item">重置怪物：R键</div>
+        </div>
+    </div>
+
+        <!-- 粒子效果容器 -->
+        <div class="particles" id="particles"></div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
